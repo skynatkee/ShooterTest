@@ -24,7 +24,7 @@ public class ShooterGUI extends JFrame {
     private JTextField maxAngleField;
 
     public ShooterGUI() {
-        super("FRC 2026 Shooter Simulator (High Arc B‑1)");
+        super("FRC 2026 Shooter Simulator (Steep Entry, Auto Hood Adjust)");
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1200, 750);

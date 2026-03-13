@@ -10,6 +10,7 @@ public class TrajectoryPlotter extends JPanel {
     private double hubWidthIn = 47.0;
     private double hubDepthIn = 41.7;
 
+    private static final double MAX_X_IN = 600.0;
     private static final double MAX_Y_IN = 150.0;
 
     public void setResult(ShooterPhysics.ShotResult result) {
@@ -46,21 +47,30 @@ public class TrajectoryPlotter extends JPanel {
         g2.drawString("Distance (in)", w / 2 - 40, h - 20);
         g2.drawString("Height (in)", 10, margin - 20);
 
+        g2.setFont(new Font("Arial", Font.PLAIN, 12));
+        int xTickCount = 10;
+        for (int i = 0; i <= xTickCount; i++) {
+            double xIn = (MAX_X_IN / xTickCount) * i;
+            int px = margin + (int)((xIn / MAX_X_IN) * (w - 2 * margin));
+            g2.drawLine(px, h - margin - 5, px, h - margin + 5);
+            g2.drawString(String.format("%.0f", xIn), px - 10, h - margin + 20);
+        }
+
+        int yTickCount = 10;
+        for (int i = 0; i <= yTickCount; i++) {
+            double yIn = (MAX_Y_IN / yTickCount) * i;
+            int py = h - margin - (int)((yIn / MAX_Y_IN) * (h - 2 * margin));
+            g2.drawLine(margin - 5, py, margin + 5, py);
+            g2.drawString(String.format("%.0f", yIn), margin - 40, py + 5);
+        }
+
+        drawHub(g2, w, h, margin);
+
         double[][] traj = result.trajectory;
         if (traj.length < 2) {
             g2.drawString("No valid trajectory", margin + 10, margin + 20);
             return;
         }
-
-        double maxX = 0;
-        for (double[] p : traj) maxX = Math.max(maxX, p[0]);
-        maxX = Math.max(maxX, hubFrontXIn + hubDepthIn);
-        if (maxX == 0) maxX = 1;
-        maxX *= 1.1;
-
-        double maxY = MAX_Y_IN;
-
-        drawHub(g2, w, h, margin, maxX, maxY);
 
         g2.setColor(result.valid ? Color.BLUE : Color.RED);
         g2.setStroke(new BasicStroke(2));
@@ -69,10 +79,10 @@ public class TrajectoryPlotter extends JPanel {
             double x1 = traj[i][0], y1 = traj[i][1];
             double x2 = traj[i + 1][0], y2 = traj[i + 1][1];
 
-            int px1 = margin + (int)((x1 / maxX) * (w - 2 * margin));
-            int py1 = h - margin - (int)((y1 / maxY) * (h - 2 * margin));
-            int px2 = margin + (int)((x2 / maxX) * (w - 2 * margin));
-            int py2 = h - margin - (int)((y2 / maxY) * (h - 2 * margin));
+            int px1 = margin + (int)((x1 / MAX_X_IN) * (w - 2 * margin));
+            int py1 = h - margin - (int)((y1 / MAX_Y_IN) * (h - 2 * margin));
+            int px2 = margin + (int)((x2 / MAX_X_IN) * (w - 2 * margin));
+            int py2 = h - margin - (int)((y2 / MAX_Y_IN) * (h - 2 * margin));
 
             g2.drawLine(px1, py1, px2, py2);
         }
@@ -94,22 +104,22 @@ public class TrajectoryPlotter extends JPanel {
         g2.drawString(String.format("Time of flight: %.3f s", result.timeOfFlightSec), tx, ty);
     }
 
-    private void drawHub(Graphics2D g2, int w, int h, int margin, double maxX, double maxY) {
+    private void drawHub(Graphics2D g2, int w, int h, int margin) {
         g2.setColor(new Color(180, 0, 0));
         g2.setStroke(new BasicStroke(3));
 
-        int baseFrontX = margin + (int)((hubFrontXIn / maxX) * (w - 2 * margin));
-        int baseBackX = margin + (int)(((hubFrontXIn + hubDepthIn) / maxX) * (w - 2 * margin));
+        int baseFrontX = margin + (int)((hubFrontXIn / MAX_X_IN) * (w - 2 * margin));
+        int baseBackX = margin + (int)(((hubFrontXIn + hubDepthIn) / MAX_X_IN) * (w - 2 * margin));
 
         int baseY = h - margin;
-        int topY = h - margin - (int)((hubRimHeightIn / maxY) * (h - 2 * margin));
+        int topY = h - margin - (int)((hubRimHeightIn / MAX_Y_IN) * (h - 2 * margin));
 
         double rimCenterX = hubFrontXIn + hubDepthIn / 2.0;
         double rimLeft = rimCenterX - hubWidthIn / 2.0;
         double rimRight = rimCenterX + hubWidthIn / 2.0;
 
-        int rimLeftX = margin + (int)((rimLeft / maxX) * (w - 2 * margin));
-        int rimRightX = margin + (int)((rimRight / maxX) * (w - 2 * margin));
+        int rimLeftX = margin + (int)((rimLeft / MAX_X_IN) * (w - 2 * margin));
+        int rimRightX = margin + (int)((rimRight / MAX_X_IN) * (w - 2 * margin));
 
         g2.drawLine(baseFrontX, baseY, baseFrontX, topY);
         g2.drawLine(baseBackX, baseY, baseBackX, topY);

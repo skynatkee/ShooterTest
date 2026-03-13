@@ -2,13 +2,11 @@ public class ShooterPhysics {
 
     private final double g = 386.088; // in/s^2
 
-    // Hub geometry (kept for future use)
     private double hubFrontXIn = 0;
     private double hubDepthIn = 41.7;
     private double hubWidthIn = 47.0;
     private double hubRimHeightIn = 72.0;
 
-    // Ball geometry: 15 cm diameter → radius in inches
     private final double ballRadiusIn = 15.0 / 2.54 / 2.0;
 
     public void setHubGeometry(double frontX, double rimHeight, double width, double depth) {
@@ -18,7 +16,11 @@ public class ShooterPhysics {
         this.hubDepthIn = depth;
     }
 
-    // High-arc optimization B‑1: prefer high angles, then lowest RPM
+    /**
+     * Mode D‑A:
+     * Steepest downward final‑velocity angle, automatically lowering hood angle
+     * until RPM <= maxRPM.
+     */
     public ShotResult computeOptionC(
             double distanceRimIn,
             double shooterHeightIn,
@@ -42,8 +44,11 @@ public class ShooterPhysics {
         double bestVelocity = Double.NaN;
         double bestTime = Double.NaN;
         double bestRPM = Double.NaN;
+        double bestFinalAngle = Double.NaN;
 
+        // Search from steepest → flattest
         for (double angleDeg = maxAngleDeg; angleDeg >= minAngleDeg; angleDeg -= 0.1) {
+
             double theta = Math.toRadians(angleDeg);
             double cos = Math.cos(theta);
             double tan = Math.tan(theta);
@@ -53,23 +58,39 @@ public class ShooterPhysics {
 
             double v = Math.sqrt((g * distanceRimIn * distanceRimIn) / denom);
             double t = distanceRimIn / (v * cos);
+
+            double vx = v * cos;
             double vy = v * Math.sin(theta) - g * t;
 
-            if (vy >= 0) continue; // must be descending at rim
+            if (vy >= 0) continue; // must be descending
 
             double rpm = velocityToRPM(v, wheelRadiusIn, efficiency);
+
+            // If RPM too high, lower hood (continue loop)
             if (rpm > maxRPM) continue;
+
+            double finalAngle = Math.atan2(vy, vx); // negative = downward
 
             if (Double.isNaN(bestAngle)) {
                 bestAngle = theta;
                 bestVelocity = v;
                 bestTime = t;
                 bestRPM = rpm;
-            } else if (rpm < bestRPM) {
-                bestAngle = theta;
-                bestVelocity = v;
-                bestTime = t;
-                bestRPM = rpm;
+                bestFinalAngle = finalAngle;
+            } else {
+                if (finalAngle < bestFinalAngle - 1e-4) {
+                    bestAngle = theta;
+                    bestVelocity = v;
+                    bestTime = t;
+                    bestRPM = rpm;
+                    bestFinalAngle = finalAngle;
+                } else if (Math.abs(finalAngle - bestFinalAngle) <= 1e-4 && rpm < bestRPM) {
+                    bestAngle = theta;
+                    bestVelocity = v;
+                    bestTime = t;
+                    bestRPM = rpm;
+                    bestFinalAngle = finalAngle;
+                }
             }
         }
 
@@ -77,7 +98,6 @@ public class ShooterPhysics {
             return ShotResult.invalid(minAngleDeg, maxAngleDeg);
         }
 
-        boolean valid = bestRPM <= maxRPM;
         double[][] traj = generateTrajectory(bestAngle, bestVelocity, shooterHeightIn);
 
         return new ShotResult(
@@ -85,7 +105,7 @@ public class ShooterPhysics {
                 bestVelocity,
                 bestRPM,
                 bestTime,
-                valid,
+                true,
                 traj,
                 Math.toRadians(minAngleDeg),
                 Math.toRadians(maxAngleDeg)
@@ -99,7 +119,6 @@ public class ShooterPhysics {
         return revPerSec * 60.0;
     }
 
-    // Pure ballistic trajectory (no collision truncation)
     private double[][] generateTrajectory(double angleRad, double velocity, double shooterHeightIn) {
         if (Double.isNaN(angleRad) || Double.isNaN(velocity)) {
             return new double[0][0];
